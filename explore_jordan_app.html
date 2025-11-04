@@ -1,0 +1,272 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Explore Jordan — Single-file Game</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#fffdfa;margin:0;color:#111}
+    .header{background:#e6f7ff;padding:14px 10px;text-align:center}
+    .title{font-size:24px;margin:0} 
+    .score{position:absolute;right:12px;top:14px;font-weight:bold}
+    .container{padding:18px;max-width:820px;margin:20px auto}
+    .menu button, .controls button{display:block;width:100%;padding:12px;margin:8px 0;border-radius:8px;border:0;background:#0b6623;color:#fff;font-size:16px}
+    .small{width:48%;display:inline-block;margin-right:2%}
+    .hidden{display:none}
+    .choices{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+    .choice{flex:1;padding:12px;background:#fff;border:2px solid #ddd;border-radius:8px;text-align:center;cursor:pointer;font-size:16px}
+    .big{font-size:36px;padding:18px}
+    .feedback{margin:12px 0;font-weight:bold}
+    .letters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+    .letter{padding:10px 12px;border-radius:6px;background:#eee;cursor:pointer;border:1px solid #ddd}
+    input[type="text"]{padding:10px;font-size:16px;width:60%;border-radius:6px;border:1px solid #ccc}
+    .topbar{display:flex;align-items:center;justify-content:space-between}
+    footer{font-size:12px;color:#666;text-align:center;margin-top:20px}
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="topbar" style="max-width:820px;margin:0 auto">
+      <div class="title">Explore Jordan — School Project 🇯🇴</div>
+      <div class="score" id="scoreDisplay">Score: 0</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div id="mainMenu" class="menu">
+      <p>Reconnect with Jordan through short game levels — Quiz, Image Guess, Word Search. Earn points across levels.</p>
+      <button id="startQuiz">Level 1 · Quiz (Easy)</button>
+      <button id="startImage">Level 2 · Guess the Image (Medium)</button>
+      <button id="startWord">Level 3 · Word Search (Hard)</button>
+      <button id="resetAll" style="background:#b30000">Reset Progress</button>
+    </div>
+
+    <div id="screenQuiz" class="hidden">
+      <h3>Level 1 — Quiz (Easy)</h3>
+      <div id="quizQ" style="font-size:18px;margin:8px 0"></div>
+      <div class="choices" id="quizChoices"></div>
+      <div class="feedback" id="quizFeedback"></div>
+      <div style="margin-top:12px">
+        <button id="nextQ" style="background:#00529b">Next</button>
+        <button id="backMenu1" style="background:#777">Back to Menu</button>
+      </div>
+    </div>
+
+    <div id="screenImage" class="hidden">
+      <h3>Level 2 — Guess the Image (Emoji placeholders)</h3>
+      <div id="imageQ" style="font-size:18px;margin:8px 0"></div>
+      <div class="choices" id="imageChoices"></div>
+      <div class="feedback" id="imgFeedback"></div>
+      <div style="margin-top:12px">
+        <button id="nextImage" style="background:#00529b">Next</button>
+        <button id="backMenu2" style="background:#777">Back to Menu</button>
+      </div>
+    </div>
+
+    <div id="screenWord" class="hidden">
+      <h3>Level 3 — Word Search</h3>
+      <div id="wordInstr" style="margin-bottom:8px">Click letters to form a word related to Jordan, then submit.</div>
+      <div class="letters" id="lettersBox"></div>
+      <div style="margin-top:8px">
+        <input type="text" id="wordInput" placeholder="Your word" autocomplete="off">
+        <button id="submitWord" style="width:32%;display:inline-block;margin-left:6px">Submit</button>
+      </div>
+      <div class="feedback" id="wordFeedback"></div>
+      <div style="margin-top:12px">
+        <button id="resetWord" style="background:#b36b00">Reset Word Game</button>
+        <button id="backMenu3" style="background:#777">Back to Menu</button>
+      </div>
+    </div>
+
+    <div id="completion" class="hidden">
+      <h3 id="completeTitle">Level Complete</h3>
+      <div id="completeText"></div>
+      <div style="margin-top:12px">
+        <button id="toMenu">Main Menu</button>
+        <button id="nextLevel" style="background:#0b6623">Next Level</button>
+      </div>
+    </div>
+
+    <footer>Designed for IB MYP Digital Design — ready to use locally. Customize questions/words in the HTML.</footer>
+  </div>
+
+<script>
+/* App logic */
+let totalScore = 0;
+let qIndex = 0;
+const quizQuestions = [
+  {q:"Which ancient city in Jordan is famous for its rock-carved buildings?", a:["Petra","Amman","Aqaba","Irbid"], correct:0},
+  {q:"What is the capital city of Jordan?", a:["Madaba","Amman","Salt","Jerash"], correct:1},
+  {q:"Which salty lake in Jordan lets you float easily?", a:["Red Sea","Dead Sea","Lake Victoria","Caspian Sea"], correct:1},
+  {q:"What is the national dish of Jordan?", a:["Falafel","Mansaf","Makloubeh","Kebab"], correct:1}
+];
+
+const imageData = [
+  {q:"Which emoji represents Petra?", opts:["🏜️","🏰","🏝️"], correct:0, note:"Petra is the rock-cut city; pick the desert / carved icon."},
+  {q:"Which emoji represents the Dead Sea?", opts:["🌊","🏔️","🪨"], correct:0, note:"Pick the water emoji."},
+  {q:"Which emoji best represents Amman's Roman Theatre?", opts:["🎭","🏟️","🏛️"], correct:2, note:"An ancient amphitheatre."}
+];
+
+const validWords = ["JORDAN","PETRA","AMMAN","MANSAF","DEADSEA","MADABA"];
+let foundWords = [];
+
+/* Helpers */
+function show(el){ document.getElementById(el).classList.remove('hidden'); }
+function hide(el){ document.getElementById(el).classList.add('hidden'); }
+function updateScore(){ document.getElementById('scoreDisplay').textContent = "Score: " + totalScore; }
+
+/* Main menu events */
+document.getElementById('startQuiz').addEventListener('click', ()=>{ openQuiz(); });
+document.getElementById('startImage').addEventListener('click', ()=>{ openImage(); });
+document.getElementById('startWord').addEventListener('click', ()=>{ openWord(); });
+document.getElementById('resetAll').addEventListener('click', ()=>{
+  if(confirm('Reset all progress?')){ totalScore=0; foundWords=[]; updateScore(); alert('Progress reset'); showMain(); }
+});
+
+/* Show main menu */
+function showMain(){
+  hide('screenQuiz'); hide('screenImage'); hide('screenWord'); hide('completion');
+  show('mainMenu');
+}
+showMain();
+
+/* QUIZ functions */
+function openQuiz(){
+  hide('mainMenu'); hide('completion'); show('screenQuiz'); qIndex=0; showQuestion();
+}
+function showQuestion(){
+  const q = quizQuestions[qIndex];
+  document.getElementById('quizQ').textContent = (qIndex+1)+'. '+q.q;
+  const choicesDiv = document.getElementById('quizChoices');
+  choicesDiv.innerHTML = '';
+  q.a.forEach((opt,i)=>{
+    const b = document.createElement('div');
+    b.className = 'choice';
+    b.textContent = opt;
+    b.onclick = ()=>{ handleChoice(i); };
+    choicesDiv.appendChild(b);
+  });
+  document.getElementById('quizFeedback').textContent = '';
+}
+function handleChoice(i){
+  const q = quizQuestions[qIndex];
+  if(i===q.correct){
+    totalScore += 5;
+    document.getElementById('quizFeedback').textContent = "✅ Correct! +5 points";
+  } else {
+    document.getElementById('quizFeedback').textContent = "❌ Wrong — correct: " + q.a[q.correct];
+  }
+  updateScore();
+  qIndex++;
+  if(qIndex < quizQuestions.length){
+    setTimeout(showQuestion,1200);
+  } else {
+    setTimeout(()=>{ showCompletion('Quiz complete!'); },1200);
+  }
+}
+document.getElementById('nextQ').addEventListener('click', ()=>{
+  if(qIndex < quizQuestions.length) showQuestion();
+});
+document.getElementById('backMenu1').addEventListener('click', showMain);
+
+/* IMAGE functions */
+let imgIndex = 0;
+function openImage(){
+  hide('mainMenu'); hide('completion'); show('screenImage'); imgIndex = 0; showImage();
+}
+function showImage(){
+  const item = imageData[imgIndex % imageData.length];
+  document.getElementById('imageQ').textContent = item.q;
+  const div = document.getElementById('imageChoices'); div.innerHTML='';
+  item.opts.forEach((emoji,i)=>{
+    const d = document.createElement('div');
+    d.className='choice big';
+    d.textContent = emoji;
+    d.onclick = ()=>{ handleImagePick(i); };
+    div.appendChild(d);
+  });
+  document.getElementById('imgFeedback').textContent = '';
+}
+function handleImagePick(i){
+  const item = imageData[imgIndex % imageData.length];
+  if(i===item.correct){
+    totalScore += 8;
+    document.getElementById('imgFeedback').textContent = "🎉 Correct! +8 points";
+  } else {
+    document.getElementById('imgFeedback').textContent = "❌ Wrong. " + (item.note||'');
+  }
+  updateScore();
+  imgIndex++;
+  if(imgIndex < imageData.length){
+    setTimeout(showImage,1200);
+  } else {
+    setTimeout(()=>{ showCompletion('Image level complete!'); },1200);
+  }
+}
+document.getElementById('nextImage').addEventListener('click', showImage);
+document.getElementById('backMenu2').addEventListener('click', showMain);
+
+/* WORD SEARCH functions */
+function openWord(){
+  hide('mainMenu'); hide('completion'); show('screenWord');
+  document.getElementById('lettersBox').innerHTML = '';
+  const letters = ['J','O','R','D','A','N','P','E','T','R','A','M','S','F'];
+  letters.forEach((L,i)=>{
+    const btn = document.createElement('div');
+    btn.className='letter';
+    btn.textContent = L;
+    btn.onclick = ()=>{ document.getElementById('wordInput').value += L; };
+    document.getElementById('lettersBox').appendChild(btn);
+  });
+  document.getElementById('wordInput').value = '';
+  document.getElementById('wordFeedback').textContent = '';
+}
+document.getElementById('submitWord').addEventListener('click', ()=>{
+  const w = document.getElementById('wordInput').value.toUpperCase().trim();
+  if(!w){ document.getElementById('wordFeedback').textContent = 'Type or select letters.'; return; }
+  if(validWords.includes(w) && !foundWords.includes(w)){
+    foundWords.push(w);
+    totalScore += 12;
+    document.getElementById('wordFeedback').textContent = '✅ Found '+w+'! +12 points';
+  } else if(foundWords.includes(w)){
+    document.getElementById('wordFeedback').textContent = 'Already found '+w;
+  } else {
+    document.getElementById('wordFeedback').textContent = '❌ Not a valid word';
+  }
+  updateScore();
+  document.getElementById('wordInput').value = '';
+  if(foundWords.length === validWords.length){
+    setTimeout(()=>{ showCompletion('Word level complete!'); },1000);
+  }
+});
+document.getElementById('resetWord').addEventListener('click', ()=>{
+  foundWords = []; document.getElementById('wordFeedback').textContent='Reset!'; document.getElementById('wordInput').value='';
+});
+document.getElementById('backMenu3').addEventListener('click', showMain);
+
+/* Completion */
+function showCompletion(txt){
+  hide('screenQuiz'); hide('screenImage'); hide('screenWord'); hide('mainMenu');
+  show('completion');
+  document.getElementById('completeTitle').textContent = 'Level Complete';
+  document.getElementById('completeText').textContent = txt + " Total Score: " + totalScore;
+}
+document.getElementById('toMenu').addEventListener('click', showMain);
+document.getElementById('nextLevel').addEventListener('click', ()=>{
+  // cycle to next level
+  if(document.getElementById('screenQuiz').classList.contains('hidden')){
+    openQuiz();
+  } else if(document.getElementById('screenImage').classList.contains('hidden')){
+    openImage();
+  } else {
+    openWord();
+  }
+});
+
+/* Initialize score */
+updateScore();
+
+</script>
+</body>
+</html>
